@@ -1,0 +1,526 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Primitives & Authorization Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isLinkedCareMember(seniorId) {
+      return isSignedIn()
+        && seniorId is string
+        && exists(/databases/$(database)/documents/caregivers/$(seniorId + '_' + request.auth.uid));
+    }
+
+    function isSeniorOwner(seniorId) {
+      return isSignedIn()
+        && seniorId is string
+        && (
+          request.auth.uid == seniorId
+          || (
+            exists(/databases/$(database)/documents/elderly_profiles/$(seniorId))
+            && get(/databases/$(database)/documents/elderly_profiles/$(seniorId)).data.ownerUid == request.auth.uid
+          )
+        );
+    }
+
+    function canAccessSenior(seniorId) {
+      return isSelf(seniorId) || isLinkedCareMember(seniorId) || isSeniorOwner(seniorId);
+    }
+
+    function seniorExists(seniorId) {
+      return isValidId(seniorId)
+        && exists(/databases/$(database)/documents/elderly_profiles/$(seniorId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Helpers
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id', 'fullName', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'fullName', 'email', 'role', 'phone', 'dateOfBirth',
+          'bloodGroup', 'medicalSummary', 'careCode', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.fullName, 2, 100)
+        && isValidString(data.email, 5, 160)
+        && data.role in ['elderly', 'family', 'caregiver']
+        && isOptionalString(data, 'phone', 32)
+        && isOptionalString(data, 'dateOfBirth', 20)
+        && isOptionalString(data, 'bloodGroup', 12)
+        && isOptionalString(data, 'medicalSummary', 1000)
+        && isOptionalString(data, 'careCode', 16)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidElderlyProfile(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'fullName', 'careCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'fullName', 'email', 'phone', 'dateOfBirth',
+          'bloodGroup', 'medicalSummary', 'careCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidString(data.fullName, 2, 100)
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'phone', 32)
+        && isOptionalString(data, 'dateOfBirth', 20)
+        && isOptionalString(data, 'bloodGroup', 12)
+        && isOptionalString(data, 'medicalSummary', 1000)
+        && isValidString(data.careCode, 4, 16)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidCareCodeIndex(data) {
+      return data.keys().hasAll(['careCode', 'seniorId', 'seniorName', 'createdAt'])
+        && data.keys().hasOnly(['careCode', 'seniorId', 'seniorName', 'createdAt'])
+        && isValidString(data.careCode, 4, 16)
+        && isValidId(data.seniorId)
+        && isValidString(data.seniorName, 2, 100)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidCaregiverLink(data) {
+      return data.keys().hasAll(['seniorId', 'memberId', 'memberName', 'memberRole', 'relationship', 'createdAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'memberId', 'memberName', 'memberEmail',
+          'memberPhone', 'memberRole', 'relationship', 'createdAt'
+        ])
+        && isValidId(data.seniorId)
+        && isValidId(data.memberId)
+        && isValidString(data.memberName, 2, 100)
+        && isOptionalString(data, 'memberEmail', 160)
+        && isOptionalString(data, 'memberPhone', 32)
+        && data.memberRole in ['family', 'caregiver']
+        && isValidString(data.relationship, 2, 80)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidMedicine(data) {
+      return data.keys().hasAll(['seniorId', 'name', 'dosage', 'scheduleTime', 'timeOfDay', 'status', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'name', 'dosage', 'frequency', 'scheduleTime', 'timeOfDay',
+          'instructions', 'prescribedBy', 'status', 'lastTakenAt', 'createdBy', 'updatedAt'
+        ])
+        && isValidId(data.seniorId)
+        && isValidString(data.name, 1, 120)
+        && isValidString(data.dosage, 1, 80)
+        && isOptionalString(data, 'frequency', 80)
+        && isValidString(data.scheduleTime, 3, 16)
+        && data.timeOfDay in ['morning', 'afternoon', 'evening', 'night']
+        && isOptionalString(data, 'instructions', 500)
+        && isOptionalString(data, 'prescribedBy', 120)
+        && data.status in ['pending', 'taken', 'missed']
+        && isOptionalString(data, 'lastTakenAt', 40)
+        && isValidId(data.createdBy)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['seniorId', 'title', 'doctorName', 'appointmentDate', 'appointmentTime', 'status', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'title', 'doctorName', 'specialty', 'clinicName',
+          'appointmentDate', 'appointmentTime', 'status', 'notes',
+          'reminderEnabled', 'reminderMinutesBefore', 'timezone', 'reminderScheduledAt',
+          'createdBy', 'updatedAt'
+        ])
+        && isValidId(data.seniorId)
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.doctorName, 1, 120)
+        && isOptionalString(data, 'specialty', 100)
+        && isOptionalString(data, 'clinicName', 140)
+        && isValidString(data.appointmentDate, 8, 20)
+        && isValidString(data.appointmentTime, 3, 16)
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && isOptionalString(data, 'notes', 600)
+        && isOptionalBool(data, 'reminderEnabled')
+        && isOptionalNumber(data, 'reminderMinutesBefore', 0, 10080)
+        && isOptionalString(data, 'timezone', 64)
+        && isOptionalString(data, 'reminderScheduledAt', 40)
+        && isValidId(data.createdBy)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidHealthRecord(data) {
+      return data.keys().hasAll(['seniorId', 'recordType', 'title', 'recordedDate', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'recordType', 'title', 'recordedDate',
+          'systolicBp', 'diastolicBp', 'heartRate', 'bloodSugar', 'oxygenLevel', 'temperatureC',
+          'doctorName', 'notes', 'createdBy', 'updatedAt'
+        ])
+        && isValidId(data.seniorId)
+        && data.recordType in ['vitals', 'lab_report', 'prescription', 'allergy', 'diagnosis']
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.recordedDate, 8, 20)
+        && isOptionalNumber(data, 'systolicBp', 40, 300)
+        && isOptionalNumber(data, 'diastolicBp', 20, 200)
+        && isOptionalNumber(data, 'heartRate', 20, 250)
+        && isOptionalNumber(data, 'bloodSugar', 20, 600)
+        && isOptionalNumber(data, 'oxygenLevel', 50, 100)
+        && isOptionalNumber(data, 'temperatureC', 30, 44)
+        && isOptionalString(data, 'doctorName', 120)
+        && isOptionalString(data, 'notes', 1000)
+        && isValidId(data.createdBy)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidEmergencyContact(data) {
+      return data.keys().hasAll(['seniorId', 'name', 'phone', 'isPrimary', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'name', 'relationship', 'phone', 'email', 'isPrimary', 'notes', 'updatedAt'
+        ])
+        && isValidId(data.seniorId)
+        && isValidString(data.name, 1, 120)
+        && isOptionalString(data, 'relationship', 80)
+        && isValidString(data.phone, 3, 32)
+        && isOptionalString(data, 'email', 160)
+        && data.isPrimary is bool
+        && isOptionalString(data, 'notes', 400)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidSosAlert(data) {
+      return data.keys().hasAll(['seniorId', 'triggeredById', 'severity', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seniorId', 'seniorName', 'triggeredById', 'triggeredByName', 'severity',
+          'message', 'location', 'status', 'responderName', 'resolutionNotes',
+          'calledContactName', 'calledContactPhone', 'callConfirmed', 'callConfirmedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.seniorId)
+        && isOptionalString(data, 'seniorName', 120)
+        && isValidId(data.triggeredById)
+        && isOptionalString(data, 'triggeredByName', 120)
+        && data.severity in ['urgent', 'critical']
+        && isValidString(data.message, 1, 500)
+        && isOptionalString(data, 'location', 200)
+        && data.status in ['active', 'acknowledged', 'resolved']
+        && isOptionalString(data, 'responderName', 120)
+        && isOptionalString(data, 'resolutionNotes', 500)
+        && isOptionalString(data, 'calledContactName', 120)
+        && isOptionalString(data, 'calledContactPhone', 32)
+        && isOptionalBool(data, 'callConfirmed')
+        && isOptionalString(data, 'callConfirmedAt', 40)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'seniorId', 'category', 'title', 'message', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['recipientId', 'seniorId', 'category', 'title', 'message', 'isRead', 'createdAt'])
+        && isValidId(data.recipientId)
+        && isValidId(data.seniorId)
+        && data.category in ['sos', 'medicine', 'appointment', 'health', 'care_circle']
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.message, 1, 500)
+        && data.isRead is bool
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. /users/{userId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSelf(userId);
+      allow list: if isSignedIn() && existing().id == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isSelf(userId)
+        && isValidUserProfile(incoming())
+        && incoming().id == request.auth.uid;
+
+      allow update: if isValidId(userId)
+        && isSelf(userId)
+        && isValidUserProfile(incoming())
+        && incoming().id == existing().id
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phone', 'dateOfBirth', 'bloodGroup', 'medicalSummary'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. /elderly_profiles/{seniorId}
+    // -------------------------------------------------------------------------
+    match /elderly_profiles/{seniorId} {
+      allow get: if isValidId(seniorId) && canAccessSenior(seniorId);
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || existing().id == request.auth.uid);
+
+      allow create: if isValidId(seniorId)
+        && isSignedIn()
+        && isValidElderlyProfile(incoming())
+        && incoming().id == seniorId
+        && incoming().ownerUid == request.auth.uid;
+
+      allow update: if isValidId(seniorId)
+        && isValidElderlyProfile(incoming())
+        && canAccessSenior(seniorId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().careCode == existing().careCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phone', 'dateOfBirth', 'bloodGroup', 'medicalSummary', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(seniorId) && isSeniorOwner(seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Non-PII Care Code Index (/care_codes/{careCode})
+    // -------------------------------------------------------------------------
+    match /care_codes/{careCode} {
+      allow get: if isValidId(careCode) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidId(careCode)
+        && isSignedIn()
+        && isValidCareCodeIndex(incoming())
+        && incoming().careCode == careCode
+        && isSeniorOwner(incoming().seniorId);
+
+      allow update: if false;
+      allow delete: if isValidId(careCode) && isSeniorOwner(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. /caregivers/{linkId} (Document ID MUST be "{seniorId}_{memberId}")
+    // -------------------------------------------------------------------------
+    match /caregivers/{linkId} {
+      allow get: if isValidId(linkId)
+        && isSignedIn()
+        && (existing().memberId == request.auth.uid || canAccessSenior(existing().seniorId));
+
+      allow list: if isSignedIn()
+        && (existing().memberId == request.auth.uid || canAccessSenior(existing().seniorId));
+
+      allow create: if isValidId(linkId)
+        && isSignedIn()
+        && isValidCaregiverLink(incoming())
+        && linkId == incoming().seniorId + '_' + incoming().memberId
+        && (incoming().memberId == request.auth.uid || isSeniorOwner(incoming().seniorId))
+        && seniorExists(incoming().seniorId);
+
+      allow update: if false;
+
+      allow delete: if isValidId(linkId)
+        && isSignedIn()
+        && (existing().memberId == request.auth.uid || isSeniorOwner(existing().seniorId));
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. /medicines/{medicineId}
+    // -------------------------------------------------------------------------
+    match /medicines/{medicineId} {
+      allow get: if isValidId(medicineId) && canAccessSenior(existing().seniorId);
+      allow list: if isSignedIn() && canAccessSenior(existing().seniorId);
+
+      allow create: if isValidId(medicineId)
+        && isSignedIn()
+        && isValidMedicine(incoming())
+        && incoming().createdBy == request.auth.uid
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      allow update: if isValidId(medicineId)
+        && isValidMedicine(incoming())
+        && canAccessSenior(existing().seniorId)
+        && incoming().seniorId == existing().seniorId
+        && incoming().createdBy == existing().createdBy
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'dosage', 'frequency', 'scheduleTime', 'timeOfDay',
+            'instructions', 'prescribedBy', 'status', 'lastTakenAt', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastTakenAt', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(medicineId) && canAccessSenior(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. /appointments/{appointmentId}
+    // -------------------------------------------------------------------------
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && canAccessSenior(existing().seniorId);
+      allow list: if isSignedIn() && canAccessSenior(existing().seniorId);
+
+      allow create: if isValidId(appointmentId)
+        && isSignedIn()
+        && isValidAppointment(incoming())
+        && incoming().createdBy == request.auth.uid
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      allow update: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && canAccessSenior(existing().seniorId)
+        && incoming().seniorId == existing().seniorId
+        && incoming().createdBy == existing().createdBy
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'doctorName', 'specialty', 'clinicName',
+            'appointmentDate', 'appointmentTime', 'status', 'notes',
+            'reminderEnabled', 'reminderMinutesBefore', 'timezone', 'reminderScheduledAt',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(appointmentId) && canAccessSenior(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. /health_records/{recordId}
+    // -------------------------------------------------------------------------
+    match /health_records/{recordId} {
+      allow get: if isValidId(recordId) && canAccessSenior(existing().seniorId);
+      allow list: if isSignedIn() && canAccessSenior(existing().seniorId);
+
+      allow create: if isValidId(recordId)
+        && isSignedIn()
+        && isValidHealthRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      allow update: if isValidId(recordId)
+        && isValidHealthRecord(incoming())
+        && canAccessSenior(existing().seniorId)
+        && incoming().seniorId == existing().seniorId
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recordType', 'title', 'recordedDate',
+          'systolicBp', 'diastolicBp', 'heartRate', 'bloodSugar',
+          'oxygenLevel', 'temperatureC', 'doctorName', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(recordId) && canAccessSenior(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. /emergency_contacts/{contactId}
+    // -------------------------------------------------------------------------
+    match /emergency_contacts/{contactId} {
+      allow get: if isValidId(contactId) && canAccessSenior(existing().seniorId);
+      allow list: if isSignedIn() && canAccessSenior(existing().seniorId);
+
+      allow create: if isValidId(contactId)
+        && isSignedIn()
+        && isValidEmergencyContact(incoming())
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      allow update: if isValidId(contactId)
+        && isValidEmergencyContact(incoming())
+        && canAccessSenior(existing().seniorId)
+        && incoming().seniorId == existing().seniorId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'relationship', 'phone', 'email', 'isPrimary', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(contactId) && canAccessSenior(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. /sos_alerts/{alertId}
+    // -------------------------------------------------------------------------
+    match /sos_alerts/{alertId} {
+      allow get: if isValidId(alertId) && canAccessSenior(existing().seniorId);
+      allow list: if isSignedIn() && canAccessSenior(existing().seniorId);
+
+      allow create: if isValidId(alertId)
+        && isSignedIn()
+        && isValidSosAlert(incoming())
+        && incoming().triggeredById == request.auth.uid
+        && incoming().status == 'active'
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      // Terminal State Lock: once status == 'resolved', alert cannot be reopened
+      allow update: if isValidId(alertId)
+        && isValidSosAlert(incoming())
+        && canAccessSenior(existing().seniorId)
+        && existing().status != 'resolved'
+        && incoming().seniorId == existing().seniorId
+        && incoming().triggeredById == existing().triggeredById
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'responderName', 'resolutionNotes',
+          'calledContactName', 'calledContactPhone', 'callConfirmed', 'callConfirmedAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(alertId) && canAccessSenior(existing().seniorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. /notifications/{notificationId}
+    // -------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSelf(existing().recipientId);
+      allow list: if isSignedIn() && existing().recipientId == request.auth.uid;
+
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && canAccessSenior(incoming().seniorId)
+        && seniorExists(incoming().seniorId);
+
+      allow update: if isValidId(notificationId)
+        && isSelf(existing().recipientId)
+        && isValidNotification(incoming())
+        && incoming().recipientId == existing().recipientId
+        && incoming().seniorId == existing().seniorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+
+      allow delete: if isValidId(notificationId) && isSelf(existing().recipientId);
+    }
+  }
+}

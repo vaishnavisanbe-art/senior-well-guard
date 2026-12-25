@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered Senior Well Guard user account profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["elderly", "family", "caregiver"] },
+        "phone": { "type": "string", "maxLength": 32 },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "bloodGroup": { "type": "string", "maxLength": 12 },
+        "medicalSummary": { "type": "string", "maxLength": 1000 },
+        "careCode": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "fullName", "email", "role", "createdAt"]
+    },
+    "ElderlyProfile": {
+      "title": "ElderlyProfile",
+      "description": "Clinical and care profile for an elderly senior patient.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "bloodGroup": { "type": "string", "maxLength": 12 },
+        "medicalSummary": { "type": "string", "maxLength": 1000 },
+        "careCode": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerUid", "fullName", "careCode", "createdAt", "updatedAt"]
+    },
+    "CareCodeIndex": {
+      "title": "CareCodeIndex",
+      "description": "Non-PII Care Code lookup document mapping SWG-XXXX to seniorId.",
+      "type": "object",
+      "properties": {
+        "careCode": { "type": "string", "maxLength": 16 },
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "seniorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["careCode", "seniorId", "seniorName", "createdAt"]
+    },
+    "CaregiverLink": {
+      "title": "CaregiverLink",
+      "description": "Authorized relationship linking a caregiver or family member to an elderly profile. Document ID format: {seniorId}_{memberId}.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 100 },
+        "memberEmail": { "type": "string", "maxLength": 160 },
+        "memberPhone": { "type": "string", "maxLength": 32 },
+        "memberRole": { "type": "string", "enum": ["family", "caregiver"] },
+        "relationship": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "memberId", "memberName", "memberRole", "relationship", "createdAt"]
+    },
+    "Medicine": {
+      "title": "Medicine",
+      "description": "Scheduled medication item for an elderly profile.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dosage": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "frequency": { "type": "string", "maxLength": 80 },
+        "scheduleTime": { "type": "string", "maxLength": 16 },
+        "timeOfDay": { "type": "string", "enum": ["morning", "afternoon", "evening", "night"] },
+        "instructions": { "type": "string", "maxLength": 500 },
+        "prescribedBy": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "taken", "missed"] },
+        "lastTakenAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "name", "dosage", "scheduleTime", "timeOfDay", "status", "createdBy", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Medical appointment scheduled for an elderly profile.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "doctorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "specialty": { "type": "string", "maxLength": 100 },
+        "clinicName": { "type": "string", "maxLength": 140 },
+        "appointmentDate": { "type": "string", "maxLength": 20 },
+        "appointmentTime": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderMinutesBefore": { "type": "number" },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "reminderScheduledAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "title", "doctorName", "appointmentDate", "appointmentTime", "status", "createdBy", "updatedAt"]
+    },
+    "HealthRecord": {
+      "title": "HealthRecord",
+      "description": "Vital signs reading, lab report, prescription, allergy, or clinical diagnosis.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "recordType": { "type": "string", "enum": ["vitals", "lab_report", "prescription", "allergy", "diagnosis"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "recordedDate": { "type": "string", "maxLength": 20 },
+        "systolicBp": { "type": "number" },
+        "diastolicBp": { "type": "number" },
+        "heartRate": { "type": "number" },
+        "bloodSugar": { "type": "number" },
+        "oxygenLevel": { "type": "number" },
+        "temperatureC": { "type": "number" },
+        "doctorName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "recordType", "title", "recordedDate", "createdBy", "updatedAt"]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Emergency contact directory entry for an elderly profile.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "relationship": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "isPrimary": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "name", "phone", "isPrimary", "updatedAt"]
+    },
+    "SosAlert": {
+      "title": "SosAlert",
+      "description": "Emergency SOS alert triggered by or on behalf of an elderly profile.",
+      "type": "object",
+      "properties": {
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "seniorName": { "type": "string", "maxLength": 120 },
+        "triggeredById": { "type": "string", "maxLength": 128 },
+        "triggeredByName": { "type": "string", "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["urgent", "critical"] },
+        "message": { "type": "string", "maxLength": 500 },
+        "location": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["active", "acknowledged", "resolved"] },
+        "responderName": { "type": "string", "maxLength": 120 },
+        "resolutionNotes": { "type": "string", "maxLength": 500 },
+        "calledContactName": { "type": "string", "maxLength": 120 },
+        "calledContactPhone": { "type": "string", "maxLength": 32 },
+        "callConfirmed": { "type": "boolean" },
+        "callConfirmedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seniorId", "triggeredById", "severity", "message", "status", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Targeted notification for a user regarding SOS alerts, medications, appointments, or vitals.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "seniorId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["sos", "medicine", "appointment", "health", "care_circle"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["recipientId", "seniorId", "category", "title", "message", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "Registered user profiles." },
+    "/elderly_profiles/{seniorId}": { "schema": "ElderlyProfile", "description": "Elderly care profiles." },
+    "/care_codes/{careCode}": { "schema": "CareCodeIndex", "description": "Non-PII Care Code lookup index." },
+    "/caregivers/{linkId}": { "schema": "CaregiverLink", "description": "Caregiver and family authorization links." },
+    "/medicines/{medicineId}": { "schema": "Medicine", "description": "Scheduled medication entries." },
+    "/appointments/{appointmentId}": { "schema": "Appointment", "description": "Doctor and clinic appointments." },
+    "/health_records/{recordId}": { "schema": "HealthRecord", "description": "Vitals and clinical health records." },
+    "/emergency_contacts/{contactId}": { "schema": "EmergencyContact", "description": "Emergency contact numbers." },
+    "/sos_alerts/{alertId}": { "schema": "SosAlert", "description": "Emergency SOS alerts and resolution logs." },
+    "/notifications/{notificationId}": { "schema": "NotificationItem", "description": "Per-user alerts and reminders." }
+  }
+}

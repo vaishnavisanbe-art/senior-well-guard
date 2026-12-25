@@ -1,0 +1,6 @@
+{
+  "name": "Senior Well Guard",
+  "description": "Full-stack elderly healthcare coordination platform connecting seniors, family members, and caregivers with medication scheduling, appointments, health records, emergency contacts, SOS alerts, and notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
