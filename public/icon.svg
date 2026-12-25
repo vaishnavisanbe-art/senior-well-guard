@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Senior Well Guard">
+  <rect width="512" height="512" rx="112" fill="#15803D" />
+  <path
+    d="M256 84L124 140v108c0 92 56.5 168.4 132 192 75.5-23.6 132-100 132-192V140L256 84z"
+    fill="#F6FAF7"
+  />
+  <path
+    d="M256 116l-100 42.5v89.5c0 73.2 44.5 135 100 156.8 55.5-21.8 100-83.6 100-156.8v-89.5L256 116z"
+    fill="#E8F5EC"
+  />
+  <path
+    d="M236 184h40v52h52v40h-52v52h-40v-52h-52v-40h52v-52z"
+    fill="#15803D"
+  />
+</svg>

@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { PWAInstallButton } from './PWAComponents';
 import type { LinkedSenior, UserProfile } from '../types/healthcare';
 
 export type NavSection =
@@ -245,8 +246,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         })}
       </nav>
 
-      {/* Sign Out */}
-      <div className="p-4 border-t border-[#DCE6DF]">
+      {/* Install & Sign Out */}
+      <div className="p-4 border-t border-[#DCE6DF] space-y-2">
+        <PWAInstallButton variant="sidebar" />
         <button
           type="button"
           onClick={onLogout}

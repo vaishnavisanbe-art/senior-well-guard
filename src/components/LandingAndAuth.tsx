@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { healthcareApi } from '../lib/api';
+import { PWAInstallButton } from './PWAComponents';
 import type { IntegrationStatus, UserProfile, UserRole } from '../types/healthcare';
 
 interface LandingAndAuthProps {
@@ -220,7 +221,8 @@ export const LandingAndAuth: React.FC<LandingAndAuthProps> = ({
             </a>
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
             <button
               type="button"
               onClick={() => openAuthModal('login')}

@@ -6,6 +6,7 @@ import { healthcareApi } from './lib/api';
 import { useAppointmentReminderEngine } from './lib/appointmentReminders';
 import { buildTelUri, sanitizePhoneForTel } from './lib/telDialer';
 import { LandingAndAuth } from './components/LandingAndAuth';
+import { OfflineIndicator } from './components/PWAComponents';
 import { DashboardShell, type NavSection } from './components/DashboardShell';
 import { RoleDashboards } from './components/RoleDashboards';
 import {
@@ -212,12 +213,15 @@ export function App() {
 
   if (!user) {
     return (
-      <LandingAndAuth
-        onAuthenticated={handleAuthenticated}
-        integrationStatus={integrationStatus}
-        pendingOnboardingUser={pendingOnboardingUser}
-        onCancelPendingOnboarding={handleLogout}
-      />
+      <>
+        <LandingAndAuth
+          onAuthenticated={handleAuthenticated}
+          integrationStatus={integrationStatus}
+          pendingOnboardingUser={pendingOnboardingUser}
+          onCancelPendingOnboarding={handleLogout}
+        />
+        <OfflineIndicator />
+      </>
     );
   }
 
@@ -748,6 +752,7 @@ export function App() {
           </div>
         </div>
       )}
+      <OfflineIndicator />
     </>
   );
 }
