@@ -26,7 +26,7 @@ export default defineConfig(() => {
           short_name: 'Well Guard',
           description:
             'Elderly healthcare coordination app for medication reminders, appointments, health records, emergency contacts, and SOS alerts.',
-          theme_color: '#15803D',
+          theme_color: '#0D7842',
           background_color: '#F6FAF7',
           display: 'standalone',
           orientation: 'portrait-primary',
@@ -35,19 +35,19 @@ export default defineConfig(() => {
           categories: ['health', 'medical', 'lifestyle'],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=2',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -56,6 +56,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          ignoreURLParametersMatching: [/^v$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
